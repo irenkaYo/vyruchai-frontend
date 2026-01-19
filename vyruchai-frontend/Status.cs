@@ -7,5 +7,5 @@
     InDelivery, 
     InCleaning,
     InTechRepair,
-    InTechRepairUrgency
+    InTechRepairUrgency,
 }

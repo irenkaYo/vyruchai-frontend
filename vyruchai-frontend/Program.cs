@@ -11,7 +11,7 @@ class Program
     {
         status = Status.Empty;
         var bot = new TelegramBotClient("8541444252:AAHJ8ftdK8ObCCRr2HdxPCPJcl_n6Yvkzzw");
-        vyruchaiApiHandler = new VyruchaiApiHandler("http://localhost:5000/");
+        vyruchaiApiHandler = new VyruchaiApiHandler("http://localhost:5047/");
 
         bot.StartReceiving(HandleUpdateAsync, HandleErrorAsync);
 
@@ -32,7 +32,6 @@ class Program
         {
             case Status.Empty:
                 {
-                    Fields.Clear();
                     EmptyStatusHandler(bot, message, text);
                     break;
                 }
@@ -53,12 +52,12 @@ class Program
                 }
             case Status.InDelivery:
                 {
-                    CreateDelivery(text);
+                    CreateDelivery(bot, message, text);
                     break;
                 }
             case Status.InCleaning:
                 {
-                    CreateCleaning(text);
+                    CreateCleaning(bot, message, text);
                     break;
                 }
             case Status.InTechRepair:
@@ -123,22 +122,18 @@ class Program
 
     static async void CreateRequestHandler(ITelegramBotClient bot, Message message, string text)
     {
-        string formatedString;
         if (text == "Delivery")
         {
-            formatedString = "delivery";
             await bot.SendMessage(message.Chat.Id, "Enter the order amount");
             status = Status.InDelivery;
         }
         else if (text == "Tech repair")
         {
-            formatedString = "techrepair";
             await bot.SendMessage(message.Chat.Id, "Describe your technical problem");
             status = Status.InTechRepair;
         }
         else if (text == "Cleaning")
         {
-            formatedString = "cleaning";
             await bot.SendMessage(message.Chat.Id, "Enter the area of ​​the apartment");
             status = Status.InCleaning;
         }
@@ -147,26 +142,33 @@ class Program
             await bot.SendMessage(message.Chat.Id, "Invalid input");
             return;
         }
-        CreateRequestResponseDto responseDto = await vyruchaiApiHandler.CreateRequest(formatedString, Fields);
-        await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequestStatus: {responseDto.Status}");
     }
 
-    static void CreateDelivery(string text)
+    static async void PrintInfo(ITelegramBotClient bot, Message message, string requestType)
     {
-        Fields.Add(text);
-        status = Status.InCreateRequest;
+        CreateRequestResponseDto responseDto = await vyruchaiApiHandler.CreateRequest(requestType, Fields);
+        await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequestStatus: {responseDto.Status}\nPrice: {responseDto.Sum}");
+        Fields.Clear();
+        status = Status.Empty;
     }
 
-    static void CreateCleaning(string text)
+    static void CreateDelivery(ITelegramBotClient bot, Message message, string text)
     {
         Fields.Add(text);
-        status = Status.InCreateRequest;
+        PrintInfo(bot, message, "delivery");
+    }
+
+    static void CreateCleaning(ITelegramBotClient bot, Message message, string text)
+    {
+        Fields.Add(text);
+        PrintInfo(bot, message, "cleaning");
+        status = Status.Empty;
     }
 
     static async void CreateTechRepair(ITelegramBotClient bot, Message message, string text)
     {
         Fields.Add(text);
-        status = Status.InCreateRequest;
+        status = Status.InCreateRequest;//?
         await bot.SendMessage(message.Chat.Id, "Choose urgency", replyMarkup: new string[][]
         {
             ["In one hour"],
@@ -179,20 +181,20 @@ class Program
     static async void CreateTechRepairUrgency(ITelegramBotClient bot, Message message, string text)
     {
         string urgency;
-
         if (text == "In one hour")
-            urgency = "inonehour";
+            urgency = "InOneHour";
         else if (text == "In one week")
-            urgency = "inoneweek";
+            urgency = "InOneWeek";
         else if (text == "When ready")
-            urgency = "whenready";
+            urgency = "WhenReady";
         else
         {
             await bot.SendMessage(message.Chat.Id, "Invalid input. Choose one of the options.");
             return;
         }
         Fields.Add(urgency);
-        status = Status.InCreateRequest;
+        PrintInfo(bot, message, "techrepair");
+        status = Status.Empty;
     }
 
     static async void CompleteRequestHandler(ITelegramBotClient bot, Message message, string text)

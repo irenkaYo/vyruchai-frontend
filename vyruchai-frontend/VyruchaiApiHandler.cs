@@ -9,9 +9,9 @@ class VyruchaiApiHandler
         httpClient = new HttpClient();
         httpClient.BaseAddress = new Uri(baseUrl);
     }
-    public async Task<CreateRequestResponseDto> CreateRequest(string text, List<string> parametres)
+    public async Task<CreateRequestResponseDto> CreateRequest(string text, List<string> parameters)
     {
-        TakeRequestDto takeRequestDto = new TakeRequestDto(text, parametres);
+        TakeRequestDto takeRequestDto = new TakeRequestDto(text, parameters);
         var response = await httpClient.PostAsJsonAsync("take_request", takeRequestDto);
         return await response.Content.ReadFromJsonAsync<CreateRequestResponseDto>();
     }
