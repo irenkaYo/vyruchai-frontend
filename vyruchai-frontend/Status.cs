@@ -3,5 +3,9 @@
     Empty,
     InCreateRequest,
     InShowRequestStatus,
-    InCompleteRequest
+    InCompleteRequest,
+    InDelivery, 
+    InCleaning,
+    InTechRepair,
+    InTechRepairUrgency
 }

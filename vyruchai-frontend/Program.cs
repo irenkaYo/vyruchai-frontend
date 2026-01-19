@@ -6,6 +6,7 @@ class Program
 {
     private static Status status;
     private static VyruchaiApiHandler vyruchaiApiHandler;
+    private static List<string> Fields = new List<string>();
     static async Task Main()
     {
         status = Status.Empty;
@@ -14,7 +15,7 @@ class Program
 
         bot.StartReceiving(HandleUpdateAsync, HandleErrorAsync);
 
-        Console.ReadLine(); // чтобы программа не закрылась
+        Console.ReadLine();
     }
 
     static async Task HandleUpdateAsync(ITelegramBotClient bot, Update update, CancellationToken token)
@@ -31,6 +32,7 @@ class Program
         {
             case Status.Empty:
                 {
+                    Fields.Clear();
                     EmptyStatusHandler(bot, message, text);
                     break;
                 }
@@ -47,6 +49,26 @@ class Program
             case Status.InCreateRequest:
                 {
                     CreateRequestHandler(bot, message, text);
+                    break;
+                }
+            case Status.InDelivery:
+                {
+                    CreateDelivery(text);
+                    break;
+                }
+            case Status.InCleaning:
+                {
+                    CreateCleaning(text);
+                    break;
+                }
+            case Status.InTechRepair:
+                {
+                    CreateTechRepair(bot, message, text);
+                    break;
+                }
+            case Status.InTechRepairUrgency:
+                {
+                    CreateTechRepairUrgency(bot, message, text);
                     break;
                 }
         }
@@ -99,36 +121,86 @@ class Program
         }
     }
 
-    static async void CreateRequestHandler(ITelegramBotClient bot, Message message,string text)
+    static async void CreateRequestHandler(ITelegramBotClient bot, Message message, string text)
     {
         string formatedString;
         if (text == "Delivery")
         {
             formatedString = "delivery";
+            await bot.SendMessage(message.Chat.Id, "Enter the order amount");
+            status = Status.InDelivery;
         }
         else if (text == "Tech repair")
         {
             formatedString = "techrepair";
+            await bot.SendMessage(message.Chat.Id, "Describe your technical problem");
+            status = Status.InTechRepair;
         }
         else if (text == "Cleaning")
         {
             formatedString = "cleaning";
+            await bot.SendMessage(message.Chat.Id, "Enter the area of ​​the apartment");
+            status = Status.InCleaning;
         }
         else
         {
             await bot.SendMessage(message.Chat.Id, "Invalid input");
             return;
         }
-        CreateRequestResponseDto responseDto = await vyruchaiApiHandler.CreateRequest(formatedString);
+        CreateRequestResponseDto responseDto = await vyruchaiApiHandler.CreateRequest(formatedString, Fields);
         await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequestStatus: {responseDto.Status}");
+    }
+
+    static void CreateDelivery(string text)
+    {
+        Fields.Add(text);
+        status = Status.InCreateRequest;
+    }
+
+    static void CreateCleaning(string text)
+    {
+        Fields.Add(text);
+        status = Status.InCreateRequest;
+    }
+
+    static async void CreateTechRepair(ITelegramBotClient bot, Message message, string text)
+    {
+        Fields.Add(text);
+        status = Status.InCreateRequest;
+        await bot.SendMessage(message.Chat.Id, "Choose urgency", replyMarkup: new string[][]
+        {
+            ["In one hour"],
+            ["In one week"],
+            ["When ready"]
+        });
+        status = Status.InTechRepairUrgency;
+    }
+
+    static async void CreateTechRepairUrgency(ITelegramBotClient bot, Message message, string text)
+    {
+        string urgency;
+
+        if (text == "In one hour")
+            urgency = "inonehour";
+        else if (text == "In one week")
+            urgency = "inoneweek";
+        else if (text == "When ready")
+            urgency = "whenready";
+        else
+        {
+            await bot.SendMessage(message.Chat.Id, "Invalid input. Choose one of the options.");
+            return;
+        }
+        Fields.Add(urgency);
+        status = Status.InCreateRequest;
     }
 
     static async void CompleteRequestHandler(ITelegramBotClient bot, Message message, string text)
     {
         if (Guid.TryParse(text, out Guid result))
         {
-            string reponse = await vyruchaiApiHandler.CompleteRequest(result);
-            await bot.SendMessage(message.Chat.Id, reponse);
+            string response = await vyruchaiApiHandler.CompleteRequest(result);
+            await bot.SendMessage(message.Chat.Id, response);
             status = Status.Empty;
         }
         else
@@ -136,13 +208,9 @@ class Program
             await bot.SendMessage(message.Chat.Id, "ID not accepted");
         }
     }
-    static Task HandleErrorAsync(
-        ITelegramBotClient bot,
-        Exception exception,
-        CancellationToken token)
+    static Task HandleErrorAsync(ITelegramBotClient bot, Exception exception, CancellationToken token)
     {
         Console.WriteLine(exception.Message);
         return Task.CompletedTask;
     }
-
 }

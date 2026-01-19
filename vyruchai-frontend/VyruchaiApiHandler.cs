@@ -9,11 +9,11 @@ class VyruchaiApiHandler
         httpClient = new HttpClient();
         httpClient.BaseAddress = new Uri(baseUrl);
     }
-    public async Task<CreateRequestResponseDto> CreateRequest(string text)
+    public async Task<CreateRequestResponseDto> CreateRequest(string text, List<string> parametres)
     {
-        TakeRequestDto takeRequestDto = new TakeRequestDto(text);
-        var requestResponseDto = await httpClient.PostAsJsonAsync("take_request", takeRequestDto);
-        return await requestResponseDto.Content.ReadFromJsonAsync<CreateRequestResponseDto>();
+        TakeRequestDto takeRequestDto = new TakeRequestDto(text, parametres);
+        var response = await httpClient.PostAsJsonAsync("take_request", takeRequestDto);
+        return await response.Content.ReadFromJsonAsync<CreateRequestResponseDto>();
     }
 
     public async Task<string> GetRequestStatus(Guid id)
