@@ -52,12 +52,12 @@ class Program
                 }
             case Status.InDelivery:
                 {
-                    CreateDelivery(bot, message, text);
+                    await CreateDelivery(bot, message, text);
                     break;
                 }
             case Status.InCleaning:
                 {
-                    CreateCleaning(bot, message, text);
+                    await CreateCleaning(bot, message, text);
                     break;
                 }
             case Status.InTechRepair:
@@ -67,21 +67,32 @@ class Program
                 }
             case Status.InTechRepairUrgency:
                 {
-                    CreateTechRepairUrgency(bot, message, text);
+                    await CreateTechRepairUrgency(bot, message, text);
                     break;
                 }
+
         }
+        if (status == Status.AfterCreatingRequest)
+        {
+            ChooseResponse(bot, message);
+            status = Status.Empty;
+        }
+    }
+
+    static async void ChooseResponse(ITelegramBotClient bot, Message message)
+    {
+        await bot.SendMessage(message.Chat.Id, "Choose a response", replyMarkup: new string[][]
+        {
+            ["Create request"],
+            ["Show request status"],
+            ["Complete request"]
+        });
     }
     static async void EmptyStatusHandler(ITelegramBotClient bot, Message message, string text)
     {
         if (text == "/start")
         {
-            await bot.SendMessage(message.Chat.Id, "Choose a response", replyMarkup: new string[][]
-            {
-                ["Create request"],
-                ["Show request status"],
-                ["Complete request"]
-            });
+            ChooseResponse(bot, message);
         }
         if (text == "Create request")
         {
@@ -144,31 +155,30 @@ class Program
         }
     }
 
-    static async void PrintInfo(ITelegramBotClient bot, Message message, string requestType)
+    static async Task PrintInfo(ITelegramBotClient bot, Message message, string requestType)
     {
         CreateRequestResponseDto responseDto = await vyruchaiApiHandler.CreateRequest(requestType, Fields);
         await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequestStatus: {responseDto.Status}\nPrice: {responseDto.Sum}");
         Fields.Clear();
-        status = Status.Empty;
+        status = Status.AfterCreatingRequest;
     }
 
-    static void CreateDelivery(ITelegramBotClient bot, Message message, string text)
+    static async Task CreateDelivery(ITelegramBotClient bot, Message message, string text)
     {
         Fields.Add(text);
-        PrintInfo(bot, message, "delivery");
+        await PrintInfo(bot, message, "delivery");
     }
 
-    static void CreateCleaning(ITelegramBotClient bot, Message message, string text)
+    static async Task CreateCleaning(ITelegramBotClient bot, Message message, string text)
     {
         Fields.Add(text);
-        PrintInfo(bot, message, "cleaning");
-        status = Status.Empty;
+        await PrintInfo(bot, message, "cleaning");
     }
 
     static async void CreateTechRepair(ITelegramBotClient bot, Message message, string text)
     {
         Fields.Add(text);
-        status = Status.InCreateRequest;//?
+        //status = Status.InCreateRequest;//?
         await bot.SendMessage(message.Chat.Id, "Choose urgency", replyMarkup: new string[][]
         {
             ["In one hour"],
@@ -178,7 +188,7 @@ class Program
         status = Status.InTechRepairUrgency;
     }
 
-    static async void CreateTechRepairUrgency(ITelegramBotClient bot, Message message, string text)
+    static async Task CreateTechRepairUrgency(ITelegramBotClient bot, Message message, string text)
     {
         string urgency;
         if (text == "In one hour")
@@ -193,8 +203,7 @@ class Program
             return;
         }
         Fields.Add(urgency);
-        PrintInfo(bot, message, "techrepair");
-        status = Status.Empty;
+        await PrintInfo(bot, message, "techrepair");
     }
 
     static async void CompleteRequestHandler(ITelegramBotClient bot, Message message, string text)
