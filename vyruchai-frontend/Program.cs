@@ -23,10 +23,6 @@ class Program
         var message = update.Message;
         if (message == null) return;
         var text = message.Text;
-        if (text == "Cancel")
-        {
-            status = Status.Empty;
-        }
 
         switch (status)
         {
@@ -79,15 +75,6 @@ class Program
         }
     }
 
-    static async void ChooseResponse(ITelegramBotClient bot, Message message)
-    {
-        await bot.SendMessage(message.Chat.Id, "Choose a response", replyMarkup: new string[][]
-        {
-            ["Create request"],
-            ["Show request status"],
-            ["Complete request"]
-        });
-    }
     static async void EmptyStatusHandler(ITelegramBotClient bot, Message message, string text)
     {
         if (text == "/start")
@@ -114,6 +101,15 @@ class Program
             await bot.SendMessage(message.Chat.Id, "Enter request ID");
             status = Status.InCompleteRequest;
         }
+    }
+    static async void ChooseResponse(ITelegramBotClient bot, Message message)
+    {
+        await bot.SendMessage(message.Chat.Id, "Choose a response", replyMarkup: new string[][]
+        {
+            ["Create request"],
+            ["Show request status"],
+            ["Complete request"]
+        });
     }
 
     static async void ShowRequestStatusHandler(ITelegramBotClient bot, Message message, string text)
@@ -158,7 +154,14 @@ class Program
     static async Task PrintInfo(ITelegramBotClient bot, Message message, string requestType)
     {
         CreateRequestResponseDto responseDto = await vyruchaiApiHandler.CreateRequest(requestType, Fields);
-        await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequestStatus: {responseDto.Status}\nPrice: {responseDto.Sum}");
+        if (responseDto.Sum != 0)
+        {
+            await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequest status: {responseDto.Status}\nPrice: {responseDto.Sum}");
+        }
+        else
+        {
+            await bot.SendMessage(message.Chat.Id, $"Request ID: {responseDto.Id}\nRequest master: {responseDto.Name}\nRequest status: {responseDto.Status}");
+        }
         Fields.Clear();
         status = Status.AfterCreatingRequest;
     }
@@ -178,7 +181,6 @@ class Program
     static async void CreateTechRepair(ITelegramBotClient bot, Message message, string text)
     {
         Fields.Add(text);
-        //status = Status.InCreateRequest;//?
         await bot.SendMessage(message.Chat.Id, "Choose urgency", replyMarkup: new string[][]
         {
             ["In one hour"],
